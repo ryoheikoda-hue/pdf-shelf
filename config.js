@@ -5,5 +5,5 @@
   空のままだと、Googleドライブを使わない「この端末だけ」モードで動きます。
 */
 window.PDFSHELF_CONFIG = {
-  googleClientId: ''
+  googleClientId: '605279168524-053tolra9s7nl652hb2vj6fceb2h6uiv.apps.googleusercontent.com'
 };
