@@ -123,7 +123,16 @@ button{cursor:pointer}
 .sl{display:flex;align-items:center;gap:12px;padding:0 6px}
 #rslider{flex:1;accent-color:#5b8cff;height:32px}
 #rpg{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;min-width:5.5em;text-align:right}
-.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:2px;margin-top:2px}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:2px;margin-top:2px}
+.fsrow{display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 0 4px}
+.fsrow .ib{min-width:64px;font-size:16px;font-weight:700;background:#2a2b30}
+#fsval{min-width:4.5em;text-align:center;font-size:14px;color:#b8bac0;font-variant-numeric:tabular-nums}
+#page.textmode{align-items:flex-start}
+.tpage{width:min(760px,100vw);min-height:100dvh;padding:calc(64px + env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 150px max(20px,env(safe-area-inset-left));background:#faf9f6;color:#1f2023;line-height:1.9;letter-spacing:.02em;font-family:var(--sans);-webkit-user-select:text;user-select:text}
+.tpage p{margin:0 0 1.1em;overflow-wrap:anywhere}
+.tpage.dark{background:#1b1b1e;color:#d8d9de}
+.tpage .tnone{color:#777;font-size:15px;line-height:1.7}
+.tpage .tfoot{text-align:center;color:#999;font-size:13px;margin-top:2em}
 .tools .ib{flex-direction:column;gap:0;font-size:12px;padding:4px 2px}
 #sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;background:#1f1f22;border-radius:14px 14px 0 0;max-height:72dvh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -8px 24px rgba(0,0,0,.4)}
 .sh-head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid #313236}
@@ -187,9 +196,12 @@ button{cursor:pointer}
     <button class="ib" id="rmark" aria-pressed="false" aria-label="このページに栞をはさむ"><svg viewBox="0 0 24 24" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
   </header>
   <footer id="rbot" class="bar">
+    <div class="fsrow" id="fsrow" hidden><button class="ib" id="fsDown" aria-label="文字を小さく">A−</button><span id="fsval">19px</span><button class="ib" id="fsUp" aria-label="文字を大きく">A＋</button></div>
     <div class="sl"><input type="range" id="rslider" min="1" max="1" value="1" aria-label="ページ移動"><span id="rpg">1 / 1</span></div>
     <div class="tools">
       <button class="ib" id="tfit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12h6"/></svg><span>全体</span></button>
+      <button class="ib" id="tcrop" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/></svg><span>余白カット</span></button>
+      <button class="ib" id="ttext" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg><span>文字モード</span></button>
       <button class="ib" id="tdir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span>左→右</span></button>
       <button class="ib" id="ttoc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>目次・栞</span></button>
       <button class="ib" id="tnight" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span>夜間</span></button>
@@ -679,8 +691,9 @@ $('#editForm').addEventListener('submit', async e => {
 });
 
 /* ---------- リーダー ---------- */
-const R = { book: null, doc: null, page: 1, n: 0, zoom: 1, fit: lsGet('pdfshelf-fit', 'page'), night: lsGet('pdfshelf-night', false), task: null, tok: 0, toc: null, hideT: 0 };
+const R = { book: null, doc: null, page: 1, n: 0, zoom: 1, fit: lsGet('pdfshelf-fit', 'page'), crop: lsGet('pdfshelf-crop', true), text: false, fs: lsGet('pdfshelf-fs', 19), boxes: new Map(), tcache: new Map(), night: lsGet('pdfshelf-night', false), task: null, tok: 0, toc: null, hideT: 0 };
 const reader = $('#reader'), stage = $('#stage'), pageEl = $('#page');
+reader.addEventListener('scroll', () => { if (reader.scrollTop || reader.scrollLeft) { reader.scrollTop = 0; reader.scrollLeft = 0; } });
 function bars(on) { reader.classList.toggle('off', !on); clearTimeout(R.hideT); }
 function rtl() { return !!R.book && R.book.dir === 'rtl'; }
 function updTools() {
@@ -689,7 +702,10 @@ function updTools() {
   $('#tdir svg').style.transform = rtl() ? 'scaleX(-1)' : '';
   $('#tnight').setAttribute('aria-pressed', R.night);
   pageEl.classList.toggle('night', R.night);
-  $('#tzoom').hidden = R.zoom <= 1.01;
+  $('#tzoom').hidden = R.zoom <= 1.01 || R.text;
+  $('#tcrop').setAttribute('aria-pressed', R.crop); $('#ttext').setAttribute('aria-pressed', R.text);
+  $('#tfit').hidden = $('#tcrop').hidden = R.text;
+  $('#fsrow').hidden = !R.text; $('#fsval').textContent = R.fs + 'px';
   $('#rslider').dir = rtl() ? 'rtl' : 'ltr';
 }
 function updPageUi() {
@@ -702,7 +718,8 @@ function updPageUi() {
 async function openBook(id) {
   const b = books.find(x => x.id === id); if (!b) return;
   const tok = ++R.tok;
-  R.book = b; R.doc = null; R.zoom = 1; R.toc = null;
+  R.book = b; R.doc = null; R.zoom = 1; R.toc = null; R.boxes = new Map(); R.tcache = new Map();
+  R.text = !!lsGet('pdfshelf-tm', {})[b.id];
   reader.hidden = false; document.body.style.overflow = 'hidden';
   $('#sheet').hidden = true; pageEl.innerHTML = '';
   $('#rtitle').textContent = b.title || '';
@@ -739,34 +756,140 @@ function record() {
   prog.p[id] = { ...old, page: R.page, at: Date.now() };
   prog.last = id; saveProg();
 }
-async function renderPage(anim) {
+/* 白い余白を見つける（小さく描いて、白くない部分の範囲を調べる） */
+async function contentBox(pg, num) {
+  if (R.boxes.has(num)) return R.boxes.get(num);
+  const v = pg.getViewport({ scale: 1 });
+  const k = Math.min(1, 240 / v.width);
+  const vp = pg.getViewport({ scale: k });
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(vp.width)); c.height = Math.max(1, Math.ceil(vp.height));
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  let box = null;
+  try {
+    await pg.render({ canvasContext: x, viewport: vp }).promise;
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let yy = 0; yy < c.height; yy++) for (let xx = 0; xx < c.width; xx++) {
+      const i = (yy * c.width + xx) * 4;
+      if (d[i] < 232 || d[i + 1] < 232 || d[i + 2] < 232) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+    }
+    if (x1 > x0 && y1 > y0) {
+      const pad = Math.round(c.width * 0.025);
+      x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(c.width, x1 + pad + 1); y1 = Math.min(c.height, y1 + pad + 1);
+      const area = (x1 - x0) * (y1 - y0) / (c.width * c.height);
+      if (area > 0.08 && area < 0.95) box = { x: x0 / k, y: y0 / k, w: (x1 - x0) / k, h: (y1 - y0) / k };
+    }
+  } catch (e) { box = null; }
+  R.boxes.set(num, box); return box;
+}
+/* 文字モード：ページの文字を取り出して段落に並べ直す */
+const CJK = /[　-ヿ㐀-鿿豈-﫿＀-￯]/;
+function joinLine(a, b) {
+  if (/[A-Za-z]-$/.test(a) && /^[a-z]/.test(b)) return a.slice(0, -1) + b;
+  if (CJK.test(a.slice(-1)) || CJK.test(b[0])) return a + b;
+  return a + ' ' + b;
+}
+async function pageParas(pg, num) {
+  if (R.tcache.has(num)) return R.tcache.get(num);
+  const tc = await pg.getTextContent();
+  const st = tc.styles || {};
+  const items = tc.items.filter(it => typeof it.str === 'string');
+  let n = 0, nv = 0;
+  for (const it of items) if (it.str.trim()) { n++; if (st[it.fontName] && st[it.fontName].vertical) nv++; }
+  const vertical = n > 0 && nv / n > 0.5;
+  const lines = []; let cur = null;
+  for (const it of items) {
+    const t = it.transform || [1, 0, 0, 1, 0, 0];
+    const fs = Math.hypot(t[2], t[3]) || Math.hypot(t[0], t[1]) || 10;
+    const pos = vertical ? t[4] : t[5];
+    if (!cur || Math.abs(pos - cur.pos) > fs * 0.6) { cur = { pos, fs, text: '' }; lines.push(cur); }
+    cur.text += it.str;
+    if (it.hasEOL) cur = null;
+  }
+  const paras = []; let p = null, prev = null;
+  for (const ln of lines) {
+    const t = ln.text.replace(/\s+/g, ' ').trim();
+    if (!t) continue;
+    let brk = !p;
+    if (p && prev) { const gap = prev.pos - ln.pos; if (gap < -ln.fs * 0.3 || gap > ln.fs * 2.1) brk = true; }
+    if (brk) { p = { t }; paras.push(p); } else p.t = joinLine(p.t, t);
+    prev = ln;
+  }
+  const out = paras.map(x => x.t).slice(0, 500);
+  R.tcache.set(num, out); return out;
+}
+async function renderText(pg, num, doc, anim) {
+  let paras = [];
+  try { paras = await pageParas(pg, num); } catch (e) { paras = []; }
+  if (num !== R.page || doc !== R.doc || !R.text) return;
+  const ratio = stage.scrollHeight > stage.clientHeight ? stage.scrollTop / stage.scrollHeight : 0;
+  const keep = pageEl.firstElementChild && pageEl.firstElementChild.dataset.num === String(num);
+  const div = document.createElement('div');
+  div.className = 'tpage' + (R.night ? ' dark' : ''); div.style.fontSize = R.fs + 'px'; div.dataset.num = num;
+  if (paras.join('').length < 12) {
+    const q = document.createElement('p'); q.className = 'tnone';
+    q.textContent = 'このページには取り出せる文字がありません（スキャンした画像のPDFなど）。下の「文字モード」を押すと、元の表示に戻ります。';
+    div.appendChild(q);
+  } else for (const t of paras) { const q = document.createElement('p'); q.textContent = t; div.appendChild(q); }
+  const f = document.createElement('p'); f.className = 'tfoot'; f.textContent = `${num} / ${R.n}ページ`; div.appendChild(f);
+  pageEl.classList.remove('in-next', 'in-prev');
+  pageEl.classList.add('textmode');
+  pageEl.replaceChildren(div);
+  if (anim) { void pageEl.offsetWidth; pageEl.classList.add(anim); }
+  stage.scrollLeft = 0;
+  stage.scrollTop = keep ? ratio * stage.scrollHeight : 0;
+  updPageUi(); updTools();
+}
+async function renderPage(anim, focus) {
   const doc = R.doc; if (!doc) return;
   const num = R.page;
   let pg; try { pg = await doc.getPage(num); } catch (e) { return; }
   if (num !== R.page || doc !== R.doc) return;
+  if (R.text) return renderText(pg, num, doc, anim);
+  const box = R.crop ? await contentBox(pg, num) : null;
+  if (num !== R.page || doc !== R.doc || R.text) return;
   const W = stage.clientWidth, H = stage.clientHeight;
   const v = pg.getViewport({ scale: 1 });
-  const s = (R.fit === 'width' ? W / v.width : Math.min(W / v.width, H / v.height)) * R.zoom;
+  const bw = box ? box.w : v.width, bh = box ? box.h : v.height;
+  const s = (R.fit === 'width' ? W / bw : Math.min(W / bw, H / bh)) * R.zoom;
   let dpr = Math.min(window.devicePixelRatio || 1, 3);
   const maxPx = 14e6;
-  if (v.width * v.height * (s * dpr) ** 2 > maxPx) dpr = Math.sqrt(maxPx / (v.width * v.height)) / s;
-  const vp = pg.getViewport({ scale: s * dpr });
+  if (bw * bh * (s * dpr) ** 2 > maxPx) dpr = Math.sqrt(maxPx / (bw * bh)) / s;
+  const S = s * dpr;
+  const vp = pg.getViewport({ scale: S, offsetX: box ? -box.x * S : 0, offsetY: box ? -box.y * S : 0 });
   const c = document.createElement('canvas');
-  c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
-  c.style.width = Math.floor(vp.width / dpr) + 'px'; c.style.height = Math.floor(vp.height / dpr) + 'px';
+  c.width = Math.max(1, Math.floor(bw * S)); c.height = Math.max(1, Math.floor(bh * S));
+  c.style.width = Math.floor(bw * s) + 'px'; c.style.height = Math.floor(bh * s) + 'px';
   if (R.task) { try { R.task.cancel(); } catch (e) {} }
-  const task = pg.render({ canvasContext: c.getContext('2d'), viewport: vp });
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  const task = pg.render({ canvasContext: x, viewport: vp });
   R.task = task;
   try { await task.promise; } catch (e) { return; }
-  if (num !== R.page || doc !== R.doc) return;
-  pageEl.classList.remove('in-next', 'in-prev');
+  if (num !== R.page || doc !== R.doc || R.text) return;
+  pageEl.classList.remove('in-next', 'in-prev', 'textmode');
   pageEl.replaceChildren(c);
   if (anim) { void pageEl.offsetWidth; pageEl.classList.add(anim); }
-  stage.scrollTop = 0;
-  stage.scrollLeft = Math.max(0, (stage.scrollWidth - stage.clientWidth) / 2);
+  if (focus) {
+    const r = c.getBoundingClientRect();
+    stage.scrollLeft += r.left + focus.fx * r.width - focus.x;
+    stage.scrollTop += r.top + focus.fy * r.height - focus.y;
+  } else {
+    stage.scrollTop = 0;
+    const maxL = Math.max(0, stage.scrollWidth - stage.clientWidth);
+    stage.scrollLeft = R.zoom > 1.01 ? (rtl() ? maxL : 0) : maxL / 2;
+  }
   updPageUi(); updTools();
   if (num < R.n) doc.getPage(num + 1).catch(() => {});
 }
+function focusAt(x, y) {
+  const c = pageEl.querySelector('canvas'); if (!c) return null;
+  const r = c.getBoundingClientRect(); if (!r.width || !r.height) return null;
+  return { fx: Math.min(1, Math.max(0, (x - r.left) / r.width)), fy: Math.min(1, Math.max(0, (y - r.top) / r.height)), x, y };
+}
+function zoomAt(z, x, y) { const f = focusAt(x, y); R.zoom = z; renderPage(null, z > 1.01 ? f : null); updTools(); }
+function setFs(v) { R.fs = Math.min(36, Math.max(13, Math.round(v))); lsSet('pdfshelf-fs', R.fs); renderPage(); updTools(); }
 function goTo(p, anim) {
   if (!R.doc) return;
   p = Math.min(Math.max(1, p), R.n);
@@ -774,8 +897,19 @@ function goTo(p, anim) {
   R.page = p; record(); updPageUi(); renderPage(anim);
 }
 function step(d) { goTo(R.page + d, (d > 0) !== rtl() ? 'in-next' : 'in-prev'); }
-function tapAt(x) {
+let tapT = 0, lastTap = null;
+function tapAt(x, y) {
   if (!$('#sheet').hidden) { $('#sheet').hidden = true; return; }
+  const now = Date.now();
+  if (lastTap && now - lastTap.t < 300 && Math.hypot(x - lastTap.x, y - lastTap.y) < 40) {
+    clearTimeout(tapT); lastTap = null;
+    if (!R.text && R.doc) zoomAt(R.zoom > 1.05 ? 1 : 2.5, x, y);
+    return;
+  }
+  lastTap = { x, y, t: now };
+  clearTimeout(tapT); tapT = setTimeout(() => { lastTap = null; singleTap(x); }, 260);
+}
+function singleTap(x) {
   const W = stage.clientWidth;
   if (x < W * 0.3) { step(rtl() ? 1 : -1); bars(false); }
   else if (x > W * 0.7) { step(rtl() ? -1 : 1); bars(false); }
@@ -785,7 +919,13 @@ let t0 = null, pinch = null, lastTouch = 0;
 const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 stage.addEventListener('touchstart', e => {
   if (e.touches.length === 1) { t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), sl: stage.scrollLeft }; pinch = null; }
-  else if (e.touches.length === 2) { t0 = null; pinch = { d0: dist(e.touches), sc: 1 }; }
+  else if (e.touches.length === 2) {
+    t0 = null;
+    const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2, my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    const pr = pageEl.getBoundingClientRect();
+    pageEl.style.transformOrigin = `${mx - pr.left}px ${my - pr.top}px`;
+    pinch = { d0: dist(e.touches), sc: 1, f: focusAt(mx, my) };
+  }
 }, { passive: true });
 stage.addEventListener('touchmove', e => {
   if (pinch && e.touches.length === 2) {
@@ -798,21 +938,22 @@ stage.addEventListener('touchend', e => {
   lastTouch = Date.now();
   if (pinch) {
     if (e.touches.length < 2) {
-      const z = Math.min(Math.max(R.zoom * pinch.sc, 1), 5);
+      const sc = pinch.sc, f = pinch.f;
       pageEl.style.transform = ''; pinch = null;
-      if (Math.abs(z - R.zoom) > 0.02) { R.zoom = z; renderPage(); updTools(); }
+      if (R.text) { if (Math.abs(sc - 1) > 0.04) setFs(R.fs * sc); }
+      else { const z = Math.min(Math.max(R.zoom * sc, 1), 5); if (Math.abs(z - R.zoom) > 0.02) { R.zoom = z; renderPage(null, z > 1.01 ? f : null); updTools(); } }
     }
     return;
   }
   if (!t0 || e.touches.length) return;
   const c = e.changedTouches[0], dx = c.clientX - t0.x, dy = c.clientY - t0.y, dt = Date.now() - t0.t;
   const a = t0; t0 = null;
-  if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 350) { tapAt(c.clientX); return; }
+  if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 350) { tapAt(c.clientX, c.clientY); return; }
   const canPanX = stage.scrollWidth > stage.clientWidth + 2;
   const atEdge = !canPanX || (dx > 0 && a.sl <= 1) || (dx < 0 && a.sl >= stage.scrollWidth - stage.clientWidth - 1);
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 700 && atEdge) { step((dx < 0) !== rtl() ? 1 : -1); bars(false); }
 });
-stage.addEventListener('click', e => { if (Date.now() - lastTouch < 700) return; tapAt(e.clientX); });
+stage.addEventListener('click', e => { if (Date.now() - lastTouch < 700) return; tapAt(e.clientX, e.clientY); });
 document.addEventListener('keydown', e => {
   if (reader.hidden || !$('#modal').hidden) return;
   if (e.key === 'ArrowRight') step(rtl() ? -1 : 1);
@@ -829,7 +970,17 @@ $('#rback').onclick = () => setHash('');
 $('#rslider').addEventListener('input', e => { $('#rpg').textContent = `${e.target.value} / ${R.n}`; clearTimeout(R.hideT); });
 $('#rslider').addEventListener('change', e => goTo(+e.target.value));
 $('#tfit').onclick = () => { R.fit = R.fit === 'width' ? 'page' : 'width'; R.zoom = 1; lsSet('pdfshelf-fit', R.fit); renderPage(); updTools(); };
-$('#tnight').onclick = () => { R.night = !R.night; lsSet('pdfshelf-night', R.night); updTools(); };
+$('#tnight').onclick = () => { R.night = !R.night; lsSet('pdfshelf-night', R.night); updTools(); if (R.text) renderPage(); };
+$('#tcrop').onclick = () => { R.crop = !R.crop; R.zoom = 1; lsSet('pdfshelf-crop', R.crop); renderPage(); updTools(); toast(R.crop ? '余白を切って大きく表示します' : '余白も含めて表示します'); };
+$('#ttext').onclick = () => {
+  if (!R.book) return;
+  R.text = !R.text; R.zoom = 1;
+  const m = lsGet('pdfshelf-tm', {}); if (R.text) m[R.book.id] = true; else delete m[R.book.id]; lsSet('pdfshelf-tm', m);
+  renderPage(); updTools();
+  if (R.text) toast('文字だけを取り出して表示します。A−／A＋かピンチで大きさを変えられます');
+};
+$('#fsDown').onclick = () => setFs(R.fs - 2);
+$('#fsUp').onclick = () => setFs(R.fs + 2);
 $('#tzoom').onclick = () => { R.zoom = 1; renderPage(); updTools(); };
 $('#tdir').onclick = async () => {
   if (!R.book) return;

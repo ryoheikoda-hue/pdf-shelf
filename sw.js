@@ -1,5 +1,5 @@
 /* PDF本棚 サービスワーカー：アプリ本体と部品を保存して、オフラインでも開けるようにする */
-const VERSION = 'pdfshelf-v2';
+const VERSION = 'pdfshelf-v3';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
