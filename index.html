@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PDF本棚</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1f23" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="PDF本棚">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap">
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+/* VOICE: 落ち着いた、ふつうの読書アプリ。飾らず、迷わず、すぐ続きが読める。
+   IDEA: 書店の平台。表紙がそのまま整然と並ぶ。
+   PICTURE: 表紙のグリッドそのもの。リーダーはページだけが見える暗い画面。
+   COLOUR and TYPE: 白とライトグレーの地、文字は墨色、アクセントは青 #2f6fec の1色だけ / Noto Sans JP。
+   LAYOUT: 上に題名と追加ボタン、「続きから」、その下に検索・棚・表紙グリッド。スマホは3列。 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f6f7f9,#131417);--surface:light-dark(#fff,#1d1f23);--ink:light-dark(#1b1d21,#ebecee);--sub:light-dark(#686d76,#a3a7af);
+  --line:light-dark(#e3e5e9,#2d3036);--accent:light-dark(#2f6fec,#5b8cff);--accent-ink:#fff;--soft:light-dark(#eef3fe,#1f2a40);
+  --sans:"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--sans);overflow-x:clip;min-height:100dvh}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.band{padding:clamp(16px,3vw,32px) max(5vw,16px,env(safe-area-inset-right)) clamp(16px,3vw,32px) max(5vw,16px,env(safe-area-inset-left))}
+.wrap{max-width:1180px;margin:0 auto}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:var(--accent);color:var(--accent-ink)}
+.btn:hover{filter:brightness(1.07)}
+.btn svg{width:18px;height:18px}
+.btn.plain{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+
+/* 上部 */
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding-top:max(16px,env(safe-area-inset-top))}
+.head{display:flex;align-items:center;gap:12px}
+.logo{margin:0;flex:1;font:700 clamp(22px,5vw,28px)/1.2 var(--sans);letter-spacing:.02em;white-space:nowrap}
+.note{margin:6px 0 0;color:var(--sub);font-size:14px;max-width:40em}
+.cont{margin-top:18px;display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-width:600px;background:var(--bg)}
+.cont .ci{width:54px;flex:none;aspect-ratio:3/4.2;border-radius:4px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--line)}
+.cont .ci img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.cont .k{font-size:13px;color:var(--sub)}
+.cont .t{font-weight:700;font-size:16px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cont .txt{flex:1}
+.meter{height:4px;border-radius:2px;margin-top:6px;overflow:hidden;background:var(--line)}
+.meter i{display:block;height:100%;background:var(--accent)}
+.login{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:18px;max-width:560px;display:grid;gap:10px;background:var(--bg)}
+.login h2{margin:0;font-size:18px}
+.login p{margin:0;color:var(--sub);font-size:15px}
+.sync{display:inline-flex;align-items:center;gap:10px;margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;font-size:14px;background:var(--bg)}
+.sync .btn{min-height:34px;padding:0 12px;font-size:14px}
+
+/* 操作 */
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.search,.sort{min-height:44px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:0 14px;font-size:16px}
+.search{flex:1 1 170px}
+.sort{padding:0 10px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:none}
+.chip{flex:none;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--surface);font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* 本棚 */
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(29%,136px),1fr));gap:24px clamp(12px,2vw,24px)}
+.book{position:relative;display:flex;flex-direction:column}
+.case{display:block;width:100%;padding:0;border:0;background:none;margin-bottom:8px}
+.case .in{position:relative;display:block;aspect-ratio:3/4.2;border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--line);transition:box-shadow .15s}
+.case:hover .in{box-shadow:0 0 0 2px var(--accent)}
+.case img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.case .ttl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:10px;text-align:center;font-weight:700;font-size:13px;line-height:1.45;color:#1b1d21;word-break:break-all;background:var(--soft)}
+.bw{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin:0 0 6px}
+.bw i{display:block;height:100%;background:var(--accent)}
+.bt{font-weight:700;font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bm{font-size:12.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{position:absolute;top:4px;right:4px;z-index:3;width:34px;height:34px;border-radius:8px;border:0;background:rgba(20,22,26,.6);color:#fff;font-size:17px;display:grid;place-items:center}
+.empty{display:grid;justify-items:center;text-align:center;gap:8px;padding:28px 0 40px}
+.empty svg{width:72px;height:72px;color:var(--sub)}
+.empty h2{font-size:18px;margin:4px 0 0}
+.empty p{margin:0;color:var(--sub)}
+.foot{color:var(--sub);font-size:13px;padding-top:28px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.link{background:none;border:0;color:var(--accent);text-decoration:underline;padding:6px 0;font-size:13px;min-height:32px}
+.drop{position:fixed;inset:12px;z-index:30;border-radius:16px;border:2px dashed var(--accent);background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:20px;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:#26282d;color:#fff;padding:11px 16px;border-radius:10px;font-size:14px;max-width:min(92vw,520px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:grid;place-items:end center}
+@media(min-width:601px){.modal{place-items:center}}
+.dlg{background:var(--surface);color:var(--ink);width:min(500px,100%);border-radius:16px 16px 0 0;padding:20px 18px max(20px,env(safe-area-inset-bottom));display:grid;gap:14px}
+@media(min-width:601px){.dlg{border-radius:16px}}
+.dlg h2{margin:0;font-size:19px}
+.dlg label{display:grid;gap:4px;font-size:13px;color:var(--sub)}
+.dlg input,.dlg select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);color:var(--ink);font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.danger{margin-right:auto;color:#d93a3a!important}
+@media(max-width:440px){.btn .lg{display:none}}
+
+/* リーダー */
+#reader{position:fixed;inset:0;z-index:40;background:#141416;color:#ececee;overflow:hidden}
+#stage{position:absolute;inset:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
+#page{min-width:100%;min-height:100%;width:max-content;display:flex;align-items:center;justify-content:center;transform-origin:center}
+#page canvas{display:block;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.45)}
+#page.night canvas{filter:invert(.9) hue-rotate(180deg)}
+#page.in-next{animation:inN .18s ease-out}#page.in-prev{animation:inP .18s ease-out}
+@keyframes inN{from{opacity:.5;transform:translateX(16px)}}@keyframes inP{from{opacity:.5;transform:translateX(-16px)}}
+@media(prefers-reduced-motion:reduce){#page.in-next,#page.in-prev{animation:none}.bar{transition:none!important}}
+#rmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#b8bac0;pointer-events:none}
+.bar{position:absolute;left:0;right:0;z-index:2;background:rgba(28,28,31,.96);transition:transform .2s ease;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+#rtop{top:0;display:flex;align-items:center;gap:6px;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:6px;border-bottom:1px solid #2c2d31}
+#rbot{bottom:0;padding-top:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));border-top:1px solid #2c2d31}
+#reader.off #rtop{transform:translateY(-110%)}#reader.off #rbot{transform:translateY(110%)}
+.ib{min-width:44px;min-height:44px;border:0;background:none;color:#ececee;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:10px;padding:0 8px;font-size:14px}
+.ib svg{width:22px;height:22px}
+.ib[aria-pressed=true]{color:#7fa6ff}
+#rtitle{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.sl{display:flex;align-items:center;gap:12px;padding:0 6px}
+#rslider{flex:1;accent-color:#5b8cff;height:32px}
+#rpg{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;min-width:5.5em;text-align:right}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:2px;margin-top:2px}
+.tools .ib{flex-direction:column;gap:0;font-size:12px;padding:4px 2px}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;background:#1f1f22;border-radius:14px 14px 0 0;max-height:72dvh;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -8px 24px rgba(0,0,0,.4)}
+.sh-head{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid #313236}
+.tab{min-height:38px;padding:0 14px;border-radius:19px;border:0;background:none;color:#b8bac0;font-size:15px}
+.tab[aria-selected=true]{background:#33353a;color:#fff}
+#shlist{overflow:auto;padding:6px 0}
+.li{display:flex;width:100%;gap:12px;align-items:center;justify-content:space-between;min-height:46px;padding:8px 18px;border:0;background:none;color:#ececee;text-align:left;font-size:15px}
+.li:hover{background:#2a2b2f}
+.li .p{color:#9a9ca3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.li.cur{color:#7fa6ff}
+.shnone{padding:24px 18px;color:#9a9ca3;font-size:14px}
+</style>
+</head>
+<body>
+<section class="band top">
+  <div class="wrap">
+    <div class="head">
+      <h1 class="logo">PDF本棚</h1>
+      <button class="btn" id="addBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span><span class="lg">PDFを</span>追加</span></button>
+      <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+    </div>
+    <p class="note" id="modeNote">本棚を準備しています…</p>
+    <div id="login" class="login" hidden>
+      <h2>Googleドライブにつないで始める</h2>
+      <p>PDFはあなたのGoogleドライブの「PDF本棚」フォルダに保存されます。スマホとパソコンで、同じページの続きから読めます。</p>
+      <div><button class="btn" id="loginBtn">Googleでログイン</button></div>
+    </div>
+    <div id="sync" class="sync" hidden><span id="syncMsg">同期が止まっています</span><button class="btn" id="syncBtn">再接続</button></div>
+    <div id="cont"></div>
+  </div>
+</section>
+
+<main class="band">
+  <div class="wrap">
+    <div class="ctl" id="ctl" hidden>
+      <input class="search" id="q" type="search" placeholder="タイトル・著者で検索" aria-label="検索">
+      <select class="sort" id="sort" aria-label="並び順">
+        <option value="recent">最近読んだ順</option>
+        <option value="added">追加した順</option>
+        <option value="title">タイトル順</option>
+      </select>
+    </div>
+    <div class="chips" id="chips" role="toolbar" aria-label="棚"></div>
+    <div id="shelf" class="shelf"></div>
+    <div id="empty" class="empty" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5c-3.5-.5-6.5 0-8.5 1.5z"/><path d="M12 6.5v13"/></svg>
+      <h2>まだ本がありません</h2>
+      <p id="emptyMsg">PDFを追加すると、表紙付きでここに並びます。</p>
+      <button class="btn" id="addBtn2" hidden>PDFを選ぶ</button>
+    </div>
+    <div class="foot" id="foot"></div>
+  </div>
+</main>
+
+<div id="reader" hidden>
+  <div id="stage"><div id="page"></div></div>
+  <div id="rmsg"></div>
+  <header id="rtop" class="bar">
+    <button class="ib" id="rback" aria-label="本棚に戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>本棚</button>
+    <div id="rtitle"></div>
+    <button class="ib" id="rmark" aria-pressed="false" aria-label="このページに栞をはさむ"><svg viewBox="0 0 24 24" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+  </header>
+  <footer id="rbot" class="bar">
+    <div class="sl"><input type="range" id="rslider" min="1" max="1" value="1" aria-label="ページ移動"><span id="rpg">1 / 1</span></div>
+    <div class="tools">
+      <button class="ib" id="tfit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12h6"/></svg><span>全体</span></button>
+      <button class="ib" id="tdir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span>左→右</span></button>
+      <button class="ib" id="ttoc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>目次・栞</span></button>
+      <button class="ib" id="tnight" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span>夜間</span></button>
+      <button class="ib" id="tzoom" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg><span>等倍</span></button>
+    </div>
+  </footer>
+  <div id="sheet" hidden>
+    <div class="sh-head">
+      <button class="tab" id="tabToc" aria-selected="true">目次</button>
+      <button class="tab" id="tabMark" aria-selected="false">栞</button>
+      <span style="flex:1"></span>
+      <button class="ib" id="shClose" aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="shlist"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <form class="dlg" id="editForm">
+    <h2 id="mTitle">本の情報</h2>
+    <div id="mBody" style="display:grid;gap:14px">
+      <label>タイトル<input id="fTitle" required maxlength="200"></label>
+      <label>著者<input id="fAuthor" maxlength="100"></label>
+      <label>棚<input id="fShelf" list="shelfList" maxlength="40" placeholder="例：仕事、マンガ、論文"></label>
+      <datalist id="shelfList"></datalist>
+      <label>ページをめくる向き
+        <select id="fDir"><option value="ltr">左→右（横書き・左綴じ）</option><option value="rtl">右→左（縦書き・右綴じ、マンガなど）</option></select>
+      </label>
+    </div>
+    <p id="mConfirm" hidden style="margin:0"></p>
+    <div class="row">
+      <button type="button" class="btn plain danger" id="mDel">削除</button>
+      <button type="button" class="btn plain" id="mCancel">キャンセル</button>
+      <button type="submit" class="btn" id="mOk">保存</button>
+    </div>
+  </form>
+</div>
+
+<div id="toast" hidden role="status"></div>
+<div class="drop" id="drop" hidden>PDFをここにドロップ</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const okId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+const clone = o => JSON.parse(JSON.stringify(o || {}));
+const safeCover = c => (typeof c === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(c)) ? c : '';
+const pdfjs = window.pdfjsLib || null;
+if (pdfjs) pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
+const CFG = window.PDFSHELF_CONFIG || {};
+const CLIENT_ID = (typeof CFG.googleClientId === 'string' && /^[\w.-]+\.apps\.googleusercontent\.com$/.test(CFG.googleClientId.trim())) ? CFG.googleClientId.trim() : '';
+
+let store = null, books = [], prog = { p: {}, last: null }, loaded = false, pendingRoute = true;
+const ui = { q: '', shelf: '', sort: lsGet('pdfshelf-sort', 'recent') };
+$('#sort').value = ui.sort;
+
+let toastT;
+function toast(msg, stay) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastT); if (!stay) toastT = setTimeout(() => { t.hidden = true; }, 3400);
+}
+
+/* ---------- IndexedDB（端末内の保存・キャッシュ） ---------- */
+let idbP = null;
+function idb() {
+  if (!idbP) idbP = new Promise((res) => {
+    try {
+      const r = indexedDB.open('pdf-shelf', 2);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        for (const n of ['books', 'files', 'cache', 'meta']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, n === 'books' ? { keyPath: 'id' } : undefined);
+      };
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null); r.onblocked = () => res(null);
+    } catch (e) { res(null); }
+  });
+  return idbP;
+}
+const P = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function kv(storeName, mode, fn) { const d = await idb(); if (!d) return undefined; try { return await P(fn(d.transaction(storeName, mode).objectStore(storeName))); } catch (e) { return undefined; } }
+
+/* ---------- 保存先1：この端末だけ ---------- */
+async function makeLocal() {
+  const d = await idb();
+  const mem = { books: new Map(), files: new Map() };
+  let cb = () => {};
+  const all = async () => d ? (await kv('books', 'readonly', s => s.getAll())) || [] : [...mem.books.values()];
+  const emit = async () => cb(await all());
+  return {
+    mode: d ? 'local' : 'memory', canEdit: true, maxBytes: Infinity, saveDelay: 500,
+    subscribe(f) { cb = f; emit(); },
+    async add(meta, file) {
+      if (d) { await kv('files', 'readwrite', s => s.put(file, meta.id)); await kv('books', 'readwrite', s => s.put(meta)); }
+      else { mem.files.set(meta.id, file); mem.books.set(meta.id, meta); }
+      await emit();
+    },
+    async update(id, patch) {
+      const cur = d ? await kv('books', 'readonly', s => s.get(id)) : mem.books.get(id); if (!cur) return;
+      const n = { ...cur, ...patch };
+      if (d) await kv('books', 'readwrite', s => s.put(n)); else mem.books.set(id, n);
+      await emit();
+    },
+    async remove(id) {
+      if (d) { await kv('books', 'readwrite', s => s.delete(id)); await kv('files', 'readwrite', s => s.delete(id)); }
+      else { mem.books.delete(id); mem.files.delete(id); }
+      await emit();
+    },
+    async source(b) {
+      const f = d ? await kv('files', 'readonly', s => s.get(b.id)) : mem.files.get(b.id);
+      if (!f) throw new Error('missing');
+      return { data: new Uint8Array(await f.arrayBuffer()) };
+    },
+    loadProg(f) { f(lsGet('pdfshelf-prog', { p: {}, last: null })); },
+    saveProg(p) { lsSet('pdfshelf-prog', p); return Promise.resolve(); }
+  };
+}
+
+/* ---------- 保存先2：claude.ai（db + assets） ---------- */
+function makeClaude(db, assets, me) {
+  const col = db.collection('books');
+  const progRef = db.doc('data/users/' + me + '/state');
+  return {
+    mode: 'claude', canEdit: !!assets, maxBytes: 20 * 1024 * 1024, saveDelay: 900,
+    subscribe(f, err) { return col.onSnapshot(s => f(s.docs.map(x => ({ ...x.data(), id: x.id })), s.metadata), err); },
+    async add(meta, file) {
+      const r = await assets.upload(file, { type: 'application/pdf' });
+      const { id, ...rest } = meta;
+      await col.doc(id).set({ ...rest, assetId: r.id });
+    },
+    update(id, patch) { return col.doc(id).update(patch); },
+    async remove(id, b) {
+      await col.doc(id).delete();
+      if (assets && b && typeof b.assetId === 'string') { try { await assets.delete(b.assetId); } catch (e) {} }
+    },
+    async source(b) {
+      if (typeof b.assetId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(b.assetId)) throw new Error('missing');
+      return { url: '/_blob/' + b.assetId };
+    },
+    loadProg(f) { progRef.onSnapshot(s => { if (s.exists) f(clone(s.data())); }, () => {}); },
+    saveProg(p) { return progRef.set(p); }
+  };
+}
+
+/* ---------- 保存先3：Googleドライブ ---------- */
+const AUTH = {
+  redirect: location.origin + location.pathname.replace(/index\.html$/, ''),
+  scope: 'https://www.googleapis.com/auth/drive.file',
+  token() { const t = lsGet('pdfshelf-token', null); return t && t.t && t.exp > Date.now() + 60000 ? t : null; },
+  login() {
+    const st = newId() + newId();
+    lsSet('pdfshelf-oauth-state', st);
+    lsSet('pdfshelf-oauth-return', /^#book-[A-Za-z0-9_-]+$/.test(location.hash) ? location.hash : '');
+    const p = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: AUTH.redirect, response_type: 'token', scope: AUTH.scope, include_granted_scopes: 'true', state: st });
+    const hint = lsGet('pdfshelf-email', ''); if (hint) p.set('login_hint', hint);
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p);
+  },
+  /* Googleから戻ってきたときに、URLの#からトークンを取り出す */
+  take() {
+    const h = location.hash.slice(1);
+    if (!/(^|&)(access_token|error)=/.test(h)) return null;
+    const q = new URLSearchParams(h);
+    const want = lsGet('pdfshelf-oauth-state', ''); lsDel('pdfshelf-oauth-state');
+    const ret = lsGet('pdfshelf-oauth-return', ''); lsDel('pdfshelf-oauth-return');
+    history.replaceState(null, '', location.pathname + location.search + (ret || ''));
+    if (q.get('error')) return { error: q.get('error') };
+    if (!want || q.get('state') !== want) return { error: 'state' };
+    if (!(q.get('scope') || '').split(/\s+/).includes(AUTH.scope)) return { error: 'scope' };
+    lsSet('pdfshelf-token', { t: q.get('access_token'), exp: Date.now() + (parseInt(q.get('expires_in'), 10) || 3600) * 1000 });
+    return { ok: true };
+  }
+};
+
+function makeDrive(hooks) {
+  const API = 'https://www.googleapis.com/drive/v3', UPL = 'https://www.googleapis.com/upload/drive/v3';
+  let ids = lsGet('pdfshelf-ids', {});
+  let lib = null, libCb = () => {}, progCb = () => {};
+  const authErr = () => { lsDel('pdfshelf-token'); hooks.needAuth(); return { code: 'auth' }; };
+  async function api(url, opt = {}) {
+    const t = AUTH.token(); if (!t) throw authErr();
+    let r;
+    try { r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + t.t } }); }
+    catch (e) { throw { code: 'net' }; }
+    if (r.status === 401) throw authErr();
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} throw { code: 'http', status: r.status, message: m }; }
+    return r;
+  }
+  async function find(kind) {
+    const q = `appProperties has { key='pdfshelf' and value='${kind}' } and trashed=false`;
+    const r = await api(API + '/files?' + new URLSearchParams({ q, fields: 'files(id)', spaces: 'drive', pageSize: '5', orderBy: 'createdTime' }));
+    const j = await r.json(); return (j.files && j.files[0] && j.files[0].id) || null;
+  }
+  async function createJson(kind, name, obj) {
+    const b = 'pdfshelf' + newId();
+    const meta = { name, mimeType: 'application/json', parents: [ids.folder], appProperties: { pdfshelf: kind } };
+    const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(obj)}\r\n--${b}--`;
+    const r = await api(UPL + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body });
+    return (await r.json()).id;
+  }
+  const readJson = async id => (await api(API + '/files/' + id + '?alt=media')).json();
+  const writeJson = (id, obj, keepalive) => api(UPL + '/files/' + id + '?uploadType=media&fields=id', { method: 'PATCH', keepalive: !!keepalive, headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(obj) });
+  async function ensure() {
+    if (ids.folder && ids.lib && ids.prog) return;
+    ids = {};
+    ids.folder = await find('folder');
+    if (!ids.folder) {
+      const r = await api(API + '/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify({ name: 'PDF本棚', mimeType: 'application/vnd.google-apps.folder', appProperties: { pdfshelf: 'folder' } }) });
+      ids.folder = (await r.json()).id;
+    }
+    ids.lib = (await find('library')) || await createJson('library', 'library.json', { v: 1, books: [] });
+    ids.prog = (await find('progress')) || await createJson('progress', 'progress.json', { p: {}, last: null });
+    lsSet('pdfshelf-ids', ids);
+  }
+  async function withFiles(fn) {
+    await ensure();
+    try { return await fn(); }
+    catch (e) { if (e && e.status === 404) { ids = {}; lsDel('pdfshelf-ids'); await ensure(); return fn(); } throw e; }
+  }
+  const tidy = l => ({ v: 1, books: (l && Array.isArray(l.books) ? l.books : []).filter(b => b && okId(b.id)) });
+  function setLib(l) { lib = tidy(l); kv('meta', 'readwrite', s => s.put(lib, 'lib')); libCb(lib.books.map(b => ({ ...b })), { fromCache: false }); }
+  let chain = Promise.resolve();
+  function mutate(fn) {
+    const run = () => withFiles(async () => { const l = tidy(await readJson(ids.lib)); fn(l); await writeJson(ids.lib, l); setLib(l); });
+    const p = chain.then(run); chain = p.catch(() => {}); return p;
+  }
+  async function cachePut(id, blob) {
+    await kv('cache', 'readwrite', s => s.put({ blob, at: Date.now() }, id));
+    const keys = (await kv('cache', 'readonly', s => s.getAllKeys())) || [];
+    if (keys.length > 25) {
+      const rows = await Promise.all(keys.map(async k => ({ k, at: ((await kv('cache', 'readonly', s => s.get(k))) || {}).at || 0 })));
+      rows.sort((a, b) => a.at - b.at);
+      for (const r of rows.slice(0, keys.length - 25)) await kv('cache', 'readwrite', s => s.delete(r.k));
+    }
+  }
+  async function uploadPdf(file, onProg) {
+    await ensure();
+    const meta = { name: file.name, mimeType: 'application/pdf', parents: [ids.folder], appProperties: { pdfshelf: 'book' } };
+    const r = await api(UPL + '/files?uploadType=resumable&fields=id', { method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'application/pdf', 'X-Upload-Content-Length': String(file.size) }, body: JSON.stringify(meta) });
+    const loc = r.headers.get('Location');
+    if (!loc) {
+      const b = 'pdfshelf' + newId();
+      const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/pdf\r\n\r\n`, file, `\r\n--${b}--`]);
+      const m = await api(UPL + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body });
+      return (await m.json()).id;
+    }
+    return new Promise((res, rej) => {
+      const x = new XMLHttpRequest();
+      x.open('PUT', loc); x.setRequestHeader('Content-Type', 'application/pdf');
+      x.upload.onprogress = e => { if (e.lengthComputable) onProg(e.loaded / e.total); };
+      x.onload = () => { if (x.status >= 200 && x.status < 300) { try { res(JSON.parse(x.responseText).id); } catch (e) { rej({ code: 'http' }); } } else rej({ code: 'http', status: x.status }); };
+      x.onerror = () => rej({ code: 'net' });
+      x.send(file);
+    });
+  }
+  return {
+    mode: 'drive', canEdit: true, maxBytes: 300 * 1024 * 1024, saveDelay: 1500,
+    signedIn: () => !!AUTH.token(),
+    async subscribe(f) {
+      libCb = f;
+      const cached = await kv('meta', 'readonly', s => s.get('lib'));
+      if (cached) { lib = tidy(cached); f(lib.books.map(b => ({ ...b })), { fromCache: true }); }
+      else if (!AUTH.token()) f([], { fromCache: false });
+      this.refresh();
+    },
+    async refresh() {
+      if (!AUTH.token()) { hooks.needAuth(); return; }
+      try {
+        await withFiles(async () => {
+          const [l, p] = await Promise.all([readJson(ids.lib), readJson(ids.prog)]);
+          setLib(l); if (p && typeof p === 'object') progCb(p);
+        });
+        hooks.synced();
+        if (!lsGet('pdfshelf-email', '')) {
+          api(API + '/about?fields=user(emailAddress)').then(r => r.json()).then(j => { const e = j.user && j.user.emailAddress; if (e) { lsSet('pdfshelf-email', e); hooks.synced(); } }).catch(() => {});
+        }
+      } catch (e) { if (e.code !== 'auth') hooks.offline(); }
+    },
+    async add(meta, file, onProg) {
+      const fileId = await uploadPdf(file, onProg || (() => {}));
+      cachePut(fileId, file);
+      const { id, ...rest } = meta;
+      await mutate(l => { l.books.push({ ...rest, id: fileId }); });
+    },
+    update(id, patch) { return mutate(l => { const b = l.books.find(x => x.id === id); if (b) Object.assign(b, patch); }); },
+    async remove(id) {
+      try { await api(API + '/files/' + id + '?fields=id', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); }
+      catch (e) { if (e.status !== 404) throw e; }
+      await kv('cache', 'readwrite', s => s.delete(id));
+      await mutate(l => { l.books = l.books.filter(x => x.id !== id); });
+    },
+    async source(b, onProg) {
+      const hit = await kv('cache', 'readonly', s => s.get(b.id));
+      if (hit && hit.blob) { kv('cache', 'readwrite', s => s.put({ blob: hit.blob, at: Date.now() }, b.id)); return { data: new Uint8Array(await hit.blob.arrayBuffer()) }; }
+      const r = await api(API + '/files/' + b.id + '?alt=media');
+      const total = +r.headers.get('Content-Length') || b.size || 0;
+      let blob;
+      if (r.body && total && onProg) {
+        const rd = r.body.getReader(), parts = []; let got = 0;
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProg(got / total); }
+        blob = new Blob(parts, { type: 'application/pdf' });
+      } else blob = await r.blob();
+      cachePut(b.id, blob);
+      return { data: new Uint8Array(await blob.arrayBuffer()) };
+    },
+    loadProg(f) { progCb = f; f(lsGet('pdfshelf-prog', { p: {}, last: null })); },
+    async saveProg(p, keepalive) {
+      lsSet('pdfshelf-prog', p);
+      if (!AUTH.token()) return;
+      try { await withFiles(() => writeJson(ids.prog, p, keepalive)); } catch (e) { if (e.code === 'net') hooks.offline(); }
+    },
+    async logout() {
+      const t = AUTH.token();
+      if (t) { try { await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(t.t), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); } catch (e) {} }
+      for (const k of ['pdfshelf-token', 'pdfshelf-ids', 'pdfshelf-email', 'pdfshelf-prog']) lsDel(k);
+      await kv('meta', 'readwrite', s => s.clear()); await kv('cache', 'readwrite', s => s.clear());
+      location.replace(location.pathname);
+    }
+  };
+}
+
+/* ---------- 読書位置 ---------- */
+let saveT = 0, saving = Promise.resolve(), dirty = false;
+function saveProg(now) {
+  clearTimeout(saveT); dirty = true;
+  const go = () => { if (!dirty) return; dirty = false; const snap = clone(prog); saving = saving.then(() => store.saveProg(snap, now === 'unload')).catch(() => {}); };
+  if (now) go(); else saveT = setTimeout(go, store.saveDelay || 900);
+}
+/* 2台以上で読んでも、本ごとに新しいほうを残す */
+function mergeProg(inc) {
+  if (!inc || typeof inc !== 'object') return;
+  const p = (inc.p && typeof inc.p === 'object') ? inc.p : {};
+  for (const id of Object.keys(p)) {
+    const a = prog.p[id], b = p[id];
+    if (!b || typeof b !== 'object') continue;
+    if (!a || (+b.at || 0) > (+a.at || 0)) prog.p[id] = { page: Math.max(1, parseInt(b.page, 10) || 1), at: +b.at || 0, marks: Array.isArray(b.marks) ? b.marks.filter(Number.isInteger).slice(0, 200) : [] };
+  }
+  let best = null, bt = -1;
+  for (const id of Object.keys(prog.p)) if ((prog.p[id].at || 0) > bt) { bt = prog.p[id].at || 0; best = id; }
+  prog.last = best;
+}
+
+/* ---------- 本棚の描画 ---------- */
+function sortedBooks() {
+  const q = ui.q.trim().toLowerCase();
+  const list = books.filter(b => (!ui.shelf || b.shelf === ui.shelf) &&
+    (!q || String(b.title || '').toLowerCase().includes(q) || String(b.author || '').toLowerCase().includes(q)));
+  const at = b => (prog.p[b.id] && prog.p[b.id].at) || 0;
+  if (ui.sort === 'recent') list.sort((a, b) => (at(b) - at(a)) || ((b.addedAt || 0) - (a.addedAt || 0)));
+  else if (ui.sort === 'added') list.sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+  else list.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ja', { numeric: true }));
+  return list;
+}
+function pctOf(b) {
+  const st = prog.p[b.id]; if (!st || !b.pages) return 0;
+  return Math.max(3, Math.min(100, Math.round(st.page / b.pages * 100)));
+}
+function coverIn(b) {
+  const c = safeCover(b.cover);
+  return c ? `<img src="${c}" alt="" loading="lazy">` : `<span class="ttl">${esc(b.title)}</span>`;
+}
+function render() {
+  const shelves = [...new Set(books.map(b => b.shelf).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
+  if (ui.shelf && !shelves.includes(ui.shelf)) ui.shelf = '';
+  $('#chips').innerHTML = shelves.length ? ['', ...shelves].map((s, i) =>
+    `<button class="chip" data-shelf="${esc(s)}" aria-pressed="${s === ui.shelf}">${s ? esc(s) : 'すべて'}</button>`).join('') : '';
+  $('#shelfList').innerHTML = shelves.map(s => `<option value="${esc(s)}">`).join('');
+
+  const list = sortedBooks();
+  $('#ctl').hidden = !books.length;
+  const edit = store && store.canEdit && (store.mode !== 'drive' || store.signedIn());
+  $('#shelf').innerHTML = list.map(b => {
+    const st = prog.p[b.id];
+    const meta = st ? `${st.page} / ${b.pages || '?'}ページ` : (b.pages ? `${b.pages}ページ・未読` : '未読');
+    return `<div class="book">
+      <button class="case" data-open="${esc(b.id)}" aria-label="${esc(b.title)}を読む"><span class="in">${coverIn(b)}</span></button>
+      ${edit ? `<button class="more" data-edit="${esc(b.id)}" aria-label="${esc(b.title)}を編集">⋯</button>` : ''}
+      ${st ? `<div class="bw"><i style="width:${pctOf(b)}%"></i></div>` : ''}
+      <div class="bt">${esc(b.title)}</div><div class="bm">${esc(b.author ? b.author + '・' : '')}${esc(meta)}</div></div>`;
+  }).join('');
+  const needLogin = store && store.mode === 'drive' && !store.signedIn() && !books.length;
+  $('#empty').hidden = !(loaded && !books.length && !needLogin);
+  if (loaded && books.length && !list.length) $('#shelf').innerHTML = `<p style="grid-column:1/-1;color:var(--sub)">見つかりませんでした。</p>`;
+
+  const last = books.find(b => b.id === prog.last && prog.p[b.id]);
+  $('#cont').innerHTML = last ? `<div class="cont"><span class="ci">${safeCover(last.cover) ? `<img src="${safeCover(last.cover)}" alt="">` : ''}</span><div class="txt"><div class="k">続きから</div><div class="t">${esc(last.title)}</div>
+    <div class="k">${esc(prog.p[last.id].page)} / ${esc(last.pages || '?')}ページ</div><div class="meter"><i style="width:${pctOf(last)}%"></i></div></div>
+    <button class="btn plain" data-open="${esc(last.id)}">読む</button></div>` : '';
+  $('#addBtn').hidden = $('#addBtn2').hidden = !edit;
+
+  const foot = [];
+  if (books.length) foot.push(`<span>${books.length}冊</span>`);
+  if (store && store.mode === 'drive' && store.signedIn()) {
+    const em = lsGet('pdfshelf-email', '');
+    foot.push(`<span>${em ? esc(em) + ' のGoogleドライブに保存中' : 'Googleドライブに保存中'}</span><button class="link" id="logout">ログアウト</button>`);
+  }
+  if (store && store.mode === 'claude') foot.push('<span>1冊あたり20MBまで</span>');
+  $('#foot').innerHTML = foot.join('<span>・</span>');
+}
+
+/* ---------- PDFの追加 ---------- */
+async function thumb(doc) {
+  const pg = await doc.getPage(1);
+  const v = pg.getViewport({ scale: 1 });
+  const s = Math.min(240 / v.width, 340 / v.height);
+  const vp = pg.getViewport({ scale: s });
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  await pg.render({ canvasContext: x, viewport: vp }).promise;
+  let q = 0.72, u = c.toDataURL('image/jpeg', q);
+  while (u.length > 60000 && q > 0.3) { q -= 0.14; u = c.toDataURL('image/jpeg', q); }
+  return u;
+}
+let adding = false;
+async function addFiles(files) {
+  if (!store || !store.canEdit || adding) return;
+  if (store.mode === 'drive' && !store.signedIn()) { needAuth(); return; }
+  if (!pdfjs) { toast('PDFを読む部品を読み込めませんでした。再読み込みしてください。'); return; }
+  const list = [...files].filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+  if (!list.length) { toast('PDFファイルを選んでください'); return; }
+  adding = true; let ok = 0; const ng = [];
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i], head = list.length > 1 ? `${i + 1} / ${list.length}　` : '';
+    toast(`${head}${f.name} を追加中…`, true);
+    if (f.size > store.maxBytes) { ng.push(f.name + `（${Math.round(store.maxBytes / 1048576)}MB超）`); continue; }
+    try {
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+      const pages = doc.numPages;
+      let cover = ''; try { cover = await thumb(doc); } catch (e) {}
+      let author = ''; try { const m = await doc.getMetadata(); author = String((m.info && m.info.Author) || '').trim(); if (/^(anonymous|unknown|user|owner|admin)$/i.test(author)) author = ''; } catch (e) {}
+      doc.destroy();
+      await store.add({ id: newId(), title: f.name.replace(/\.pdf$/i, '').slice(0, 200), author: author.slice(0, 100),
+        shelf: ui.shelf || '', pages, cover, size: f.size, addedAt: Date.now(), dir: 'ltr' }, f,
+        p => toast(`${head}${f.name} をアップロード中 ${Math.round(p * 100)}%`, true));
+      ok++;
+    } catch (e) {
+      const code = e && e.code;
+      if (code === 'auth') { ng.push(f.name + '（ログインが切れました）'); break; }
+      ng.push(f.name + (code === 'quota_or_state' ? '（保存容量の上限）' : code === 'too_large' ? '（大きすぎ）' : code === 'net' ? '（通信エラー）' : (e && e.status === 403) ? '（ドライブの容量か権限）' : ''));
+    }
+  }
+  adding = false;
+  toast(ng.length ? `${ok}冊追加、${ng.length}冊は追加できませんでした：${ng.join('、')}` : `${ok}冊本棚に追加しました`);
+}
+
+/* ---------- 編集 ---------- */
+let editing = null;
+function openEdit(id) {
+  const b = books.find(x => x.id === id); if (!b) return;
+  editing = b;
+  $('#fTitle').value = b.title || ''; $('#fAuthor').value = b.author || ''; $('#fShelf').value = b.shelf || ''; $('#fDir').value = b.dir === 'rtl' ? 'rtl' : 'ltr';
+  setConfirm(false); $('#modal').hidden = false; $('#fTitle').focus();
+}
+function setConfirm(on) {
+  $('#mBody').hidden = on; $('#mConfirm').hidden = !on;
+  $('#mConfirm').textContent = store && store.mode === 'drive'
+    ? '本棚から外して、PDFはGoogleドライブのゴミ箱に移します（30日以内ならドライブから戻せます）。'
+    : '本棚から削除します。PDFファイルも消え、元に戻せません。';
+  $('#mTitle').textContent = on ? '削除しますか？' : '本の情報';
+  $('#mOk').textContent = on ? '削除する' : '保存';
+  $('#mDel').hidden = on;
+  $('#editForm').dataset.confirm = on ? '1' : '';
+}
+function closeEdit() { $('#modal').hidden = true; editing = null; }
+$('#mCancel').onclick = () => { if ($('#editForm').dataset.confirm) setConfirm(false); else closeEdit(); };
+$('#mDel').onclick = () => setConfirm(true);
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeEdit(); });
+$('#editForm').addEventListener('submit', async e => {
+  e.preventDefault(); if (!editing) return;
+  const b = editing, del = !!$('#editForm').dataset.confirm; closeEdit();
+  try {
+    if (del) {
+      toast('削除しています…', true);
+      await store.remove(b.id, b); delete prog.p[b.id]; if (prog.last === b.id) mergeProg({}); saveProg();
+      toast('削除しました');
+    } else {
+      await store.update(b.id, { title: $('#fTitle').value.trim().slice(0, 200) || b.title, author: $('#fAuthor').value.trim().slice(0, 100),
+        shelf: $('#fShelf').value.trim().slice(0, 40), dir: $('#fDir').value === 'rtl' ? 'rtl' : 'ltr' });
+      toast('保存しました');
+    }
+  } catch (err) { toast(err && err.code === 'auth' ? 'ログインが切れました。再接続してください。' : '保存できませんでした。通信を確認してください。'); }
+});
+
+/* ---------- リーダー ---------- */
+const R = { book: null, doc: null, page: 1, n: 0, zoom: 1, fit: lsGet('pdfshelf-fit', 'page'), night: lsGet('pdfshelf-night', false), task: null, tok: 0, toc: null, hideT: 0 };
+const reader = $('#reader'), stage = $('#stage'), pageEl = $('#page');
+function bars(on) { reader.classList.toggle('off', !on); clearTimeout(R.hideT); }
+function rtl() { return !!R.book && R.book.dir === 'rtl'; }
+function updTools() {
+  $('#tfit span').textContent = R.fit === 'width' ? '横幅' : '全体';
+  $('#tdir span').textContent = rtl() ? '右→左' : '左→右';
+  $('#tdir svg').style.transform = rtl() ? 'scaleX(-1)' : '';
+  $('#tnight').setAttribute('aria-pressed', R.night);
+  pageEl.classList.toggle('night', R.night);
+  $('#tzoom').hidden = R.zoom <= 1.01;
+  $('#rslider').dir = rtl() ? 'rtl' : 'ltr';
+}
+function updPageUi() {
+  if (!R.book) return;
+  $('#rslider').max = R.n; $('#rslider').value = R.page;
+  $('#rpg').textContent = `${R.page} / ${R.n}`;
+  const st = prog.p[R.book.id] || {};
+  $('#rmark').setAttribute('aria-pressed', Array.isArray(st.marks) && st.marks.includes(R.page));
+}
+async function openBook(id) {
+  const b = books.find(x => x.id === id); if (!b) return;
+  const tok = ++R.tok;
+  R.book = b; R.doc = null; R.zoom = 1; R.toc = null;
+  reader.hidden = false; document.body.style.overflow = 'hidden';
+  $('#sheet').hidden = true; pageEl.innerHTML = '';
+  $('#rtitle').textContent = b.title || '';
+  $('#rmsg').textContent = '読み込み中…';
+  bars(true); updTools();
+  try {
+    if (!pdfjs) throw new Error('nolib');
+    const src = await store.source(b, p => { if (tok === R.tok) $('#rmsg').textContent = `ダウンロード中 ${Math.round(p * 100)}%`; });
+    const doc = await pdfjs.getDocument(src).promise;
+    if (tok !== R.tok) { doc.destroy(); return; }
+    R.doc = doc; R.n = doc.numPages;
+    const st = prog.p[b.id];
+    R.page = Math.min(Math.max(1, (st && st.page) || 1), R.n);
+    $('#rmsg').textContent = '';
+    if (b.pages !== R.n && store.canEdit) store.update(b.id, { pages: R.n }).catch(() => {});
+    record();
+    await renderPage();
+    R.hideT = setTimeout(() => bars(false), 2200);
+  } catch (e) {
+    if (tok !== R.tok) return;
+    $('#rmsg').textContent = e && e.code === 'auth' ? 'ログインが切れました。本棚に戻って「再接続」を押してください。'
+      : e && e.code === 'net' ? 'オフラインのため開けません。一度開いた本は、通信がなくても読めます。'
+      : 'このPDFを開けませんでした。ファイルが壊れているか、通信を確認してください。';
+  }
+}
+function closeBook() {
+  R.tok++; if (R.task) { try { R.task.cancel(); } catch (e) {} }
+  if (R.doc) { try { R.doc.destroy(); } catch (e) {} }
+  R.doc = null; R.book = null; reader.hidden = true; document.body.style.overflow = '';
+  pageEl.innerHTML = ''; saveProg(true); render();
+}
+function record() {
+  const id = R.book.id, old = prog.p[id] || {};
+  prog.p[id] = { ...old, page: R.page, at: Date.now() };
+  prog.last = id; saveProg();
+}
+async function renderPage(anim) {
+  const doc = R.doc; if (!doc) return;
+  const num = R.page;
+  let pg; try { pg = await doc.getPage(num); } catch (e) { return; }
+  if (num !== R.page || doc !== R.doc) return;
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const v = pg.getViewport({ scale: 1 });
+  const s = (R.fit === 'width' ? W / v.width : Math.min(W / v.width, H / v.height)) * R.zoom;
+  let dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const maxPx = 14e6;
+  if (v.width * v.height * (s * dpr) ** 2 > maxPx) dpr = Math.sqrt(maxPx / (v.width * v.height)) / s;
+  const vp = pg.getViewport({ scale: s * dpr });
+  const c = document.createElement('canvas');
+  c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+  c.style.width = Math.floor(vp.width / dpr) + 'px'; c.style.height = Math.floor(vp.height / dpr) + 'px';
+  if (R.task) { try { R.task.cancel(); } catch (e) {} }
+  const task = pg.render({ canvasContext: c.getContext('2d'), viewport: vp });
+  R.task = task;
+  try { await task.promise; } catch (e) { return; }
+  if (num !== R.page || doc !== R.doc) return;
+  pageEl.classList.remove('in-next', 'in-prev');
+  pageEl.replaceChildren(c);
+  if (anim) { void pageEl.offsetWidth; pageEl.classList.add(anim); }
+  stage.scrollTop = 0;
+  stage.scrollLeft = Math.max(0, (stage.scrollWidth - stage.clientWidth) / 2);
+  updPageUi(); updTools();
+  if (num < R.n) doc.getPage(num + 1).catch(() => {});
+}
+function goTo(p, anim) {
+  if (!R.doc) return;
+  p = Math.min(Math.max(1, p), R.n);
+  if (p === R.page) return;
+  R.page = p; record(); updPageUi(); renderPage(anim);
+}
+function step(d) { goTo(R.page + d, (d > 0) !== rtl() ? 'in-next' : 'in-prev'); }
+function tapAt(x) {
+  if (!$('#sheet').hidden) { $('#sheet').hidden = true; return; }
+  const W = stage.clientWidth;
+  if (x < W * 0.3) { step(rtl() ? 1 : -1); bars(false); }
+  else if (x > W * 0.7) { step(rtl() ? -1 : 1); bars(false); }
+  else bars(reader.classList.contains('off'));
+}
+let t0 = null, pinch = null, lastTouch = 0;
+const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+stage.addEventListener('touchstart', e => {
+  if (e.touches.length === 1) { t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), sl: stage.scrollLeft }; pinch = null; }
+  else if (e.touches.length === 2) { t0 = null; pinch = { d0: dist(e.touches), sc: 1 }; }
+}, { passive: true });
+stage.addEventListener('touchmove', e => {
+  if (pinch && e.touches.length === 2) {
+    e.preventDefault();
+    pinch.sc = Math.min(Math.max(dist(e.touches) / pinch.d0, 0.5), 4);
+    pageEl.style.transform = `scale(${pinch.sc})`;
+  }
+}, { passive: false });
+stage.addEventListener('touchend', e => {
+  lastTouch = Date.now();
+  if (pinch) {
+    if (e.touches.length < 2) {
+      const z = Math.min(Math.max(R.zoom * pinch.sc, 1), 5);
+      pageEl.style.transform = ''; pinch = null;
+      if (Math.abs(z - R.zoom) > 0.02) { R.zoom = z; renderPage(); updTools(); }
+    }
+    return;
+  }
+  if (!t0 || e.touches.length) return;
+  const c = e.changedTouches[0], dx = c.clientX - t0.x, dy = c.clientY - t0.y, dt = Date.now() - t0.t;
+  const a = t0; t0 = null;
+  if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 350) { tapAt(c.clientX); return; }
+  const canPanX = stage.scrollWidth > stage.clientWidth + 2;
+  const atEdge = !canPanX || (dx > 0 && a.sl <= 1) || (dx < 0 && a.sl >= stage.scrollWidth - stage.clientWidth - 1);
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 700 && atEdge) { step((dx < 0) !== rtl() ? 1 : -1); bars(false); }
+});
+stage.addEventListener('click', e => { if (Date.now() - lastTouch < 700) return; tapAt(e.clientX); });
+document.addEventListener('keydown', e => {
+  if (reader.hidden || !$('#modal').hidden) return;
+  if (e.key === 'ArrowRight') step(rtl() ? -1 : 1);
+  else if (e.key === 'ArrowLeft') step(rtl() ? 1 : -1);
+  else if (e.key === 'ArrowDown' && stage.scrollHeight <= stage.clientHeight + 2) step(1);
+  else if (e.key === 'ArrowUp' && stage.scrollHeight <= stage.clientHeight + 2) step(-1);
+  else if (e.key === 'Escape') setHash('');
+});
+let rzT = 0;
+const ro = new ResizeObserver(() => { if (reader.hidden || !R.doc) return; clearTimeout(rzT); rzT = setTimeout(() => renderPage(), 150); });
+ro.observe(stage);
+
+$('#rback').onclick = () => setHash('');
+$('#rslider').addEventListener('input', e => { $('#rpg').textContent = `${e.target.value} / ${R.n}`; clearTimeout(R.hideT); });
+$('#rslider').addEventListener('change', e => goTo(+e.target.value));
+$('#tfit').onclick = () => { R.fit = R.fit === 'width' ? 'page' : 'width'; R.zoom = 1; lsSet('pdfshelf-fit', R.fit); renderPage(); updTools(); };
+$('#tnight').onclick = () => { R.night = !R.night; lsSet('pdfshelf-night', R.night); updTools(); };
+$('#tzoom').onclick = () => { R.zoom = 1; renderPage(); updTools(); };
+$('#tdir').onclick = async () => {
+  if (!R.book) return;
+  const dir = rtl() ? 'ltr' : 'rtl';
+  R.book = { ...R.book, dir }; updTools();
+  toast(dir === 'rtl' ? '右→左にめくります（右綴じ）' : '左→右にめくります');
+  if (store.canEdit) { try { await store.update(R.book.id, { dir }); } catch (e) {} }
+};
+$('#rmark').onclick = () => {
+  if (!R.doc) return;
+  const id = R.book.id, st = prog.p[id] || { page: R.page };
+  const m = new Set(Array.isArray(st.marks) ? st.marks : []);
+  if (m.has(R.page)) m.delete(R.page); else m.add(R.page);
+  prog.p[id] = { ...st, at: Date.now(), marks: [...m].sort((a, b) => a - b).slice(0, 200) };
+  saveProg(); updPageUi();
+  toast(m.has(R.page) ? `${R.page}ページに栞をはさみました` : '栞を外しました');
+};
+
+let sheetTab = 'toc';
+async function outline(doc) {
+  const ol = await doc.getOutline(); if (!ol) return [];
+  const out = [];
+  const walk = async (items, lv) => {
+    for (const it of items) {
+      if (out.length >= 300) return;
+      let p = null;
+      try {
+        let d = it.dest; if (typeof d === 'string') d = await doc.getDestination(d);
+        if (Array.isArray(d) && d[0] != null) p = (typeof d[0] === 'object' ? await doc.getPageIndex(d[0]) : d[0]) + 1;
+      } catch (e) {}
+      out.push({ t: String(it.title || ''), p, lv });
+      if (it.items && it.items.length && lv < 2) await walk(it.items, lv + 1);
+    }
+  };
+  await walk(ol, 0); return out;
+}
+async function drawSheet() {
+  $('#tabToc').setAttribute('aria-selected', sheetTab === 'toc');
+  $('#tabMark').setAttribute('aria-selected', sheetTab === 'mark');
+  const box = $('#shlist');
+  if (sheetTab === 'mark') {
+    const m = (prog.p[R.book.id] || {}).marks || [];
+    box.innerHTML = m.length ? m.map(p => `<button class="li${p === R.page ? ' cur' : ''}" data-go="${+p}"><span>栞</span><span class="p">${+p}ページ</span></button>`).join('')
+      : `<p class="shnone">栞はまだありません。右上のしおりボタンで、今のページにはさめます。</p>`;
+    return;
+  }
+  if (!R.toc) { box.innerHTML = `<p class="shnone">目次を読み込み中…</p>`; try { R.toc = await outline(R.doc); } catch (e) { R.toc = []; } if (sheetTab !== 'toc') return; }
+  box.innerHTML = R.toc.length ? R.toc.map(o => `<button class="li" ${o.p ? `data-go="${+o.p}"` : 'disabled'} style="padding-left:${20 + o.lv * 18}px"><span>${esc(o.t)}</span><span class="p">${o.p ? +o.p : ''}</span></button>`).join('')
+    : `<p class="shnone">このPDFには目次の情報がありません。</p>`;
+}
+$('#ttoc').onclick = () => { if (!R.doc) return; $('#sheet').hidden = false; clearTimeout(R.hideT); drawSheet(); };
+$('#tabToc').onclick = () => { sheetTab = 'toc'; drawSheet(); };
+$('#tabMark').onclick = () => { sheetTab = 'mark'; drawSheet(); };
+$('#shClose').onclick = () => { $('#sheet').hidden = true; };
+$('#shlist').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; $('#sheet').hidden = true; goTo(+b.dataset.go); bars(false); });
+
+/* ---------- ルーティング（#book-ID：スマホの「戻る」で本を閉じる） ---------- */
+function setHash(h) { if (location.hash.slice(1) === h) route(); else location.hash = h; }
+function route() {
+  const h = location.hash.slice(1);
+  const id = h.startsWith('book-') ? h.slice(5) : '';
+  if (id && okId(id) && books.some(b => b.id === id)) { if (!R.book || R.book.id !== id) openBook(id); }
+  else if (!reader.hidden) closeBook();
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- 本棚の操作 ---------- */
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o && okId(o.dataset.open)) { setHash('book-' + o.dataset.open); return; }
+  const ed = e.target.closest('[data-edit]'); if (ed) { openEdit(ed.dataset.edit); return; }
+  const ch = e.target.closest('[data-shelf]'); if (ch) { ui.shelf = ch.dataset.shelf; render(); return; }
+  if (e.target.id === 'logout' && store && store.logout) store.logout();
+});
+$('#q').addEventListener('input', e => { ui.q = e.target.value; render(); });
+$('#sort').addEventListener('change', e => { ui.sort = e.target.value; lsSet('pdfshelf-sort', ui.sort); render(); });
+$('#addBtn').onclick = $('#addBtn2').onclick = () => $('#file').click();
+$('#file').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; addFiles(f); });
+$('#loginBtn').onclick = $('#syncBtn').onclick = () => AUTH.login();
+let dragN = 0;
+const canDrop = () => store && store.canEdit && reader.hidden && (store.mode !== 'drive' || store.signedIn());
+document.addEventListener('dragenter', e => { if (!canDrop()) return; if ([...(e.dataTransfer.types || [])].includes('Files')) { dragN++; $('#drop').hidden = false; } });
+document.addEventListener('dragleave', () => { dragN = Math.max(0, dragN - 1); if (!dragN) $('#drop').hidden = true; });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); dragN = 0; $('#drop').hidden = true; if (canDrop()) addFiles(e.dataTransfer.files); });
+
+/* ---------- ログイン状態の表示（Googleドライブ） ---------- */
+function needAuth() {
+  if (!store || store.mode !== 'drive') return;
+  const first = !lsGet('pdfshelf-email', '') && !books.length;
+  $('#login').hidden = !first; $('#sync').hidden = first;
+  $('#syncMsg').textContent = '同期が止まっています';
+  $('#modeNote').textContent = first ? 'Googleドライブにつないで使います。' : 'Googleへのログインが切れました。この端末に残っている本棚を表示しています。';
+  render();
+}
+function offline() {
+  if (!store || store.mode !== 'drive') return;
+  $('#sync').hidden = false; $('#syncMsg').textContent = 'オフラインです（一度開いた本は読めます）';
+  $('#syncBtn').hidden = true;
+}
+function synced() {
+  $('#login').hidden = true; $('#sync').hidden = true; $('#syncBtn').hidden = false;
+  $('#modeNote').textContent = 'Googleドライブに保存中：スマホでもパソコンでも、同じページの続きから読めます。';
+  render();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!store) return;
+  if (document.visibilityState === 'hidden') saveProg('unload');
+  else if (store.refresh) store.refresh();
+});
+window.addEventListener('online', () => { if (store && store.refresh) { $('#syncBtn').hidden = false; store.refresh(); } });
+
+/* ---------- 起動 ---------- */
+async function init() {
+  render();
+  let back = null;
+  if (CLIENT_ID) {
+    back = AUTH.take();
+    store = makeDrive({ needAuth, offline, synced });
+  } else {
+    let db = null, assets = null, me = null;
+    if (window.claude && typeof window.claude.use === 'function') {
+      try {
+        const r = await Promise.all([window.claude.use('db'), window.claude.use('assets'), window.claude.use('user')]);
+        db = r[0]; assets = r[1]; if (r[2]) me = await r[2].id();
+      } catch (e) {}
+    }
+    const meOk = typeof me === 'string' && /^[A-Za-z0-9_\-.~:@+]{1,190}$/.test(me) && me !== '.' && me !== '..';
+    store = (db && meOk) ? makeClaude(db, assets, me) : await makeLocal();
+  }
+  const notes = {
+    claude: store.canEdit ? 'claude.aiに保存中：パソコンで追加した本も、スマホから同じ続きで読めます。' : '閲覧のみ：本の追加と編集は、この本棚の編集者だけができます。',
+    local: 'この端末のブラウザに保存しています（ほかの端末とは共有されません）。',
+    memory: 'この環境では保存できないため、ページを閉じると本棚は空に戻ります。',
+    drive: 'Googleドライブに接続しています…'
+  };
+  $('#modeNote').textContent = notes[store.mode];
+  if (store.mode === 'claude' && !store.canEdit) $('#emptyMsg').textContent = '編集者がPDFを追加すると、ここに並びます。';
+  if (!pdfjs) toast('PDFを読む部品を読み込めませんでした。通信を確認して再読み込みしてください。');
+  if (back && back.error) toast(back.error === 'scope' ? 'Googleドライブへのアクセスにチェックを入れてログインしてください。' : back.error === 'access_denied' ? 'ログインがキャンセルされました。' : 'ログインできませんでした。もう一度お試しください。');
+
+  store.loadProg(p => {
+    mergeProg(p);
+    if (reader.hidden) render(); else updPageUi();
+  });
+  const timer = setTimeout(() => { if (!loaded && store.mode === 'claude') $('#modeNote').textContent = '本棚のデータにまだ接続できません。しばらく待つか、通信を確認してください。'; }, 10000);
+  store.subscribe((list, meta) => {
+    books = list.filter(b => b && okId(b.id));
+    if (!meta || !meta.fromCache || books.length) { loaded = true; clearTimeout(timer); if (store.mode === 'claude') $('#modeNote').textContent = notes.claude; }
+    if (R.book) { const nb = books.find(b => b.id === R.book.id); if (nb) { R.book = nb; $('#rtitle').textContent = nb.title || ''; updTools(); } }
+    render();
+    if (pendingRoute && loaded) { pendingRoute = false; route(); }
+  }, () => { loaded = true; clearTimeout(timer); $('#modeNote').textContent = '本棚のデータを読み込めませんでした。'; render(); });
+
+  /* ログインが切れていたら、1回だけ自動で再接続する（以前ログインした人だけ） */
+  if (store.mode === 'drive' && !AUTH.token() && lsGet('pdfshelf-email', '') && navigator.onLine && !(back && back.error)) {
+    let tried = false; try { tried = sessionStorage.getItem('pdfshelf-auto') === '1'; sessionStorage.setItem('pdfshelf-auto', '1'); } catch (e) { tried = true; }
+    if (!tried) AUTH.login();
+  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && store.mode !== 'claude') { navigator.serviceWorker.register('sw.js').catch(() => {}); }
+}
+init();
+}
+</script>
+</body>
+</html>
